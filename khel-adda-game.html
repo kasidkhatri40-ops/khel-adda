@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>*{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>खेल अड्डा</title>
+<meta name="claude:search" content="फ़ोन और कंप्यूटर पर चलने वाला हिंदी 3D शहर गेम। पैदल घूमें, गाड़ी में बैठें और पार्सल पहुँचाने के मिशन पूरे करें।">
+<style>
+/* पूरी स्क्रीन 3D दृश्य, ऊपर जानकारी, नीचे नियंत्रण */
+:root{--bg:#101728;--panel:#101728bb;--fg:#fff;--hi:#ffc83d;color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font:600 16px 'Mukta',system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#game{position:relative;height:100%}
+canvas{display:block}
+#hud,#msg{position:absolute;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));background:var(--panel);border-radius:10px;padding:8px 12px;text-align:center}
+#hud{top:10px}#msg{top:64px;color:var(--hi)}
+button{position:absolute;width:64px;height:64px;border-radius:14px;border:2px solid #ffffff55;background:var(--panel);color:var(--fg);font:600 1.3rem 'Mukta',sans-serif;touch-action:none}
+button:focus-visible{border-color:var(--hi)}
+#l{left:16px;bottom:20px}#r{left:90px;bottom:20px}#u{right:16px;bottom:94px}#d{right:16px;bottom:20px}
+#mp{position:absolute;left:16px;top:112px;background:var(--panel);border-radius:10px;padding:8px 12px;font-size:14px}
+#map{position:absolute;right:16px;top:164px;width:96px;height:96px;border-radius:50%;background:var(--panel);border:2px solid #ffffff55}
+#spd{position:absolute;left:16px;top:158px;background:var(--panel);border-radius:10px;padding:6px 12px;font-size:1.1rem}
+#spd.over{background:#d11a2a}
+#game.rot #map,#spd~#map{}
+@media (orientation:landscape){#map{top:100px;width:80px;height:80px}#spd{top:100px}#mp{top:56px}}
+#game.rot #map{top:100px;width:80px;height:80px}#game.rot #spd{top:100px}#game.rot #mp{top:56px}
+#e{right:90px;bottom:20px;width:110px;color:var(--hi);font-size:1rem}
+#rot{right:16px;top:112px;width:auto;height:44px;padding:0 12px;font-size:1rem}
+#game.rot{position:fixed;left:100%;top:0;width:100vh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}
+@media (orientation:landscape){#rot{display:none}#hud,#msg{left:20%;right:20%;font-size:14px;padding:4px 8px}#msg{top:50px}}
+#game.rot #hud,#game.rot #msg{left:20%;right:20%;font-size:14px;padding:4px 8px}#game.rot #msg{top:50px}
+/* नक्शा सबसे ऊपर कोने में, ताकि रास्ता साफ़ दिखे */
+#game #map{top:10px;right:16px;width:84px;height:84px}
+@media (orientation:portrait){#game:not(.rot) #hud,#game:not(.rot) #msg{right:112px;font-size:13px;padding:6px 8px}#game:not(.rot) #msg{top:72px}#game:not(.rot) #mp{top:136px}#game:not(.rot) #spd{top:182px}#game:not(.rot) #rot{top:102px}}
+#need{position:absolute;left:16px;top:226px;background:var(--panel);border-radius:10px;padding:6px 10px;font-size:14px}
+#fade{position:absolute;inset:0;display:grid;place-items:center;background:#05070f;opacity:0;pointer-events:none;transition:opacity .6s;font-size:1.6rem}
+#game.rot #need,#game #need.l{top:142px}
+@media (orientation:landscape){#need{top:142px}}
+#load{overflow:auto;position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:16px;background:linear-gradient(#27408b,#101728 70%);text-align:center}
+#load h1{margin:0;font-size:2.4rem;color:var(--hi)}#load p,#load ul{margin:0}#load ul{list-style:none;padding:0;color:#c7d0ea;font-size:14px;line-height:2}
+#bar{width:min(280px,80%);height:12px;border-radius:6px;background:#ffffff22;overflow:hidden}
+#fill{display:block;height:100%;background:var(--hi);transform-origin:left;animation:fill 3s ease-out forwards}
+@keyframes fill{from{transform:scaleX(.05)}to{transform:scaleX(.95)}}
+#play{position:static;width:auto;padding:0 28px;height:54px;background:var(--hi);color:#101728}
+#play[hidden]{display:none}
+#net{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:320px}
+#net button{position:static;width:auto;height:44px;padding:0 14px;font-size:1rem}
+#net input{width:96px;height:44px;border-radius:10px;border:2px solid #ffffff55;background:#101728;color:#fff;text-align:center;font:600 1.1rem 'Mukta',sans-serif;user-select:text;-webkit-user-select:text}
+#stick{position:absolute;left:20px;bottom:20px;width:140px;height:140px;border-radius:50%;background:radial-gradient(#ffffff18,#101728aa);border:2px solid #ffffff66;touch-action:none}
+#knob{position:absolute;left:39px;top:39px;width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff1c2,#ffb020);box-shadow:0 4px 12px #0008;pointer-events:none}
+#n{right:16px;bottom:96px;width:110px;font-size:1rem}#e{right:16px}
+#talk{left:16px;bottom:172px;width:auto;height:44px;padding:0 14px;font-size:1rem}
+#chat{position:absolute;z-index:3;left:16px;top:56px;width:min(320px,calc(100% - 32px));max-height:calc(100% - 70px);overflow:auto;background:#101728ee;border-radius:12px;padding:10px;font-size:14px;touch-action:pan-y}
+#log{min-height:20px;margin-bottom:8px;overflow-wrap:anywhere}
+#quick,#say{display:flex;flex-wrap:wrap;gap:6px}#say{margin-top:8px;flex-wrap:nowrap}
+#chat button{position:static;width:auto;height:36px;padding:0 10px;font-size:14px}
+#text{flex:1;min-width:0;height:36px;border-radius:10px;border:2px solid #ffffff55;background:#101728;color:#fff;padding:0 8px;font:600 14px 'Mukta',sans-serif;user-select:text;-webkit-user-select:text}
+#mob{left:104px;bottom:172px;width:auto;height:44px;padding:0 14px;font-size:1rem}
+#phone{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:220px;max-height:90%;overflow:auto;display:flex;flex-direction:column;gap:8px;background:#05070f;border:6px solid #3a3f52;border-radius:28px;padding:16px;text-align:center}
+#phone p{margin:0;color:#c7d0ea;font-size:14px}#phone button{position:static;width:100%;height:40px;flex:none;font-size:14px}
+#contacts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#phone{width:240px}
+#game.rot #map{top:10px;width:84px;height:84px}#game.rot #rot{top:104px}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@600&display=swap">
+<div id="game">
+<div id="load">
+ <h1>खेल अड्डा</h1>
+ <div id="bar"><i id="fill"></i></div>
+ <p id="stage">शहर बन रहा है…</p>
+ <ul><li>स्टिक से चलें, नाइट्रो से रफ़्तार बढ़ाएँ और सिक्के बटोरें</li><li>150 km/h से तेज़ चलाने पर पुलिस पीछा करेगी</li><li>दरवाज़े से घर में जाकर खाएँ, पिएँ और सोएँ</li></ul>
+ <div id="net" hidden>
+  <button id="host">कमरा बनाएँ</button>
+  <input id="code" placeholder="कोड" maxlength="6" inputmode="numeric" aria-label="कमरे का कोड">
+  <button id="join">जुड़ें</button>
+  <p id="netmsg">दोस्त के साथ खेलने के लिए कमरा बनाएँ या उसका कोड डालें</p>
+ </div>
+ <button id="play" hidden>खेल शुरू करें ▶</button>
+</div>
+<div id="hud">लोड हो रहा है…</div>
+<div id="msg">गाड़ी में बैठें। 150 से तेज़ चलाने पर पुलिस पीछा करेगी!</div>
+<div id="stick" role="application" aria-label="चलाने की स्टिक"><div id="knob"></div></div>
+<button id="talk">💬 बात</button>
+<div id="chat" hidden><div id="log" aria-live="polite"></div>
+ <div id="quick"><button>हेलो 👋</button><button>क्या हाल चाल है?</button><button>तुम्हारा नाम क्या है?</button><button>क्या कर रहे हो?</button><button>अलविदा</button></div>
+ <form id="say"><input id="text" maxlength="80" placeholder="संदेश लिखें" aria-label="संदेश" autocomplete="off"><button>भेजें</button></form>
+</div>
+<button id="mob">📱 फ़ोन</button>
+<div id="phone" hidden><b>📱 मेरा मोबाइल</b><p id="screen">क्या करना है?</p>
+ <button id="pcar">🚗 गाड़ी बुलाएँ</button><button id="pground">🏏 मैदान पहुँचाएँ</button><button id="pcall">📞 किसी से बात करें</button><div id="contacts" hidden></div><button id="pclose">बंद करें</button>
+</div>
+<button id="n">🔥 नाइट्रो</button>
+<button id="e">गाड़ी में बैठें</button>
+<div id="mp">सिंगल प्लेयर</div>
+<canvas id="map" width="110" height="110" aria-label="नक्शा"></canvas>
+<div id="spd">0 km/h</div>
+<div id="need"></div><div id="fade">सो रहे हैं… 😴</div>
+<button id="rot">⟳ आड़ा खेलें</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=i=>document.getElementById(i);
+if(!window.THREE){$('stage').textContent='3D लोड नहीं हुआ। इंटरनेट जाँचकर पेज दोबारा खोलें।';$('fill').style.animation='none';throw 0}
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));$('game').prepend(ren.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xf4b183);scene.fog=new THREE.Fog(0xf4b183,90,300);
+ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.2;ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;
+const cam=new THREE.PerspectiveCamera(65,1,.5,500);
+const size=()=>{const w=$('game').clientWidth,h=$('game').clientHeight;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()};
+addEventListener('resize',()=>{if(innerWidth>innerHeight){$('game').classList.remove('rot');$('rot').textContent='⟳ आड़ा खेलें'}size()});size();
+$('rot').onclick=()=>{const on=$('game').classList.toggle('rot');$('rot').textContent=on?'⟳ सीधा करें':'⟳ आड़ा खेलें';size()};
+const hemi=new THREE.HemisphereLight(0xcfe0ff,0x55443a,.75);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff1d6,1.1);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-55,right:55,top:55,bottom:-55,near:1,far:260});sun.shadow.camera.updateProjectionMatrix();scene.add(sun,sun.target);
+const unit=new THREE.BoxGeometry(1,1,1),mats={};
+const mat=c=>mats[c]||(mats[c]=new THREE.MeshLambertMaterial({color:c}));
+const shade=m=>{m.castShadow=m.receiveShadow=true;return m};
+const add=(geo,c,x,y,z,p=scene)=>{const m=shade(new THREE.Mesh(geo,typeof c=='number'?mat(c):c));m.position.set(x,y,z);p.add(m);return m};
+const box=(w,h,d,c,x,y,z,p=scene)=>{const m=add(unit,c,x,y,z,p);m.scale.set(w,h,d);return m};
+const cyl=(a,b,h,c,x,y,z,p,n=14)=>add(new THREE.CylinderGeometry(a,b,h,n),c,x,y,z,p);
+const ball=(r,c,x,y,z,p)=>add(new THREE.SphereGeometry(r,10,7),c,x,y,z,p);
+const rnd=n=>Math.random()*n;
+/* आसमान का गुंबद और गाड़ी की चमक के लिए परावर्तन */
+const paintSky=(h,stops)=>{const cv=document.createElement('canvas');cv.width=16;cv.height=h;const g=cv.getContext('2d'),gr=g.createLinearGradient(0,0,0,h);for(const[a,c]of stops)gr.addColorStop(a,c);g.fillStyle=gr;g.fillRect(0,0,16,h);return cv};
+const sky=new THREE.Mesh(new THREE.SphereGeometry(420,24,16),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(paintSky(256,[[0,'#1f6fd0'],[.35,'#6fb4f0'],[.5,'#cfe9ff'],[.55,'#e6f3ff'],[1,'#cfe9ff']])),side:THREE.BackSide,fog:false}));scene.add(sky);
+const env=new THREE.CubeTexture([0,1,2,3,4,5].map(()=>paintSky(16,[[0,'#8fb4ff'],[.5,'#ffe2bd'],[.55,'#555a66'],[1,'#222630']])));env.needsUpdate=true;
+/* शहर: हर 50 पर सड़क, बीच में इमारतें और पार्क */
+const grounds=[],N=18,L=N*50,blocks=[],doors=[],first=scene.children.length;
+const speck=document.createElement('canvas');speck.width=speck.height=64;{const g=speck.getContext('2d');g.fillStyle='#363a45';g.fillRect(0,0,64,64);for(let i=0;i<500;i++){g.fillStyle=Math.random()<.5?'#2c303a':'#454a57';g.fillRect(rnd(64),rnd(64),2,2)}}
+const tar=new THREE.CanvasTexture(speck);tar.wrapS=tar.wrapT=THREE.RepeatWrapping;tar.repeat.set((L+80)/8,(L+80)/8);
+box(L+80,1,L+80,new THREE.MeshLambertMaterial({map:tar}),L/2,-.5,L/2);
+const tile=(color,draw,rep)=>{const cv=document.createElement('canvas');cv.width=cv.height=64;const g=cv.getContext('2d');draw(g);const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);mat(color).map=t};
+tile(0xb8b2a8,g=>{g.fillStyle='#fff';g.fillRect(0,0,64,64);for(let i=0;i<200;i++){g.fillStyle='#00000018';g.fillRect(rnd(64),rnd(64),2,2)}g.strokeStyle='#8a8478';g.lineWidth=2;g.strokeRect(0,0,64,64);g.beginPath();g.moveTo(32,0);g.lineTo(32,64);g.moveTo(0,32);g.lineTo(64,32);g.stroke()},9);
+tile(0x4a9a52,g=>{g.fillStyle='#ddd';g.fillRect(0,0,64,64);for(let i=0;i<500;i++){g.fillStyle=Math.random()<.5?'#fff':'#999';g.fillRect(rnd(64),rnd(64),1,3)}},8);
+const bricks=g=>{g.fillStyle='#fff';g.fillRect(0,0,64,64);g.strokeStyle='#b9b2a8';g.lineWidth=2;for(let y=0;y<=64;y+=16){g.beginPath();g.moveTo(0,y);g.lineTo(64,y);g.stroke();for(let x=(y/16%2)*16;x<=64;x+=32){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+16);g.stroke()}}};
+for(const c of[0xd98c6a,0xf0e2c0,0xbfd8d2,0xe8b7b0])tile(c,bricks,3);
+const roofs=[0xb4472f,0x7d4a36].map(c=>{tile(c,g=>{g.fillStyle='#fff';g.fillRect(0,0,64,64);g.fillStyle='#00000055';for(let y=0;y<64;y+=16){g.fillRect(0,y,64,3);for(let x=(y/16%2)*8;x<64;x+=16)g.fillRect(x,y,2,16)}},.5);return mat(c)});
+const facades={};
+const facade=wall=>{if(facades[wall])return facades[wall];const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d'),ev=document.createElement('canvas');ev.width=ev.height=128;const e=ev.getContext('2d');e.fillStyle='#000';e.fillRect(0,0,128,128);
+ g.fillStyle=wall;g.fillRect(0,0,128,128);
+ for(let a=0;a<4;a++)for(let b=0;b<4;b++){g.fillStyle='#e9edf5';g.fillRect(a*32+6,b*32+5,20,24);const lit=Math.random()<.35;g.fillStyle=lit?'#c9b98a':'#35527a';g.fillRect(a*32+8,b*32+7,16,20);if(lit){e.fillStyle='#ffd27a';e.fillRect(a*32+8,b*32+7,16,20)}g.fillStyle='#ffffff55';g.fillRect(a*32+8,b*32+7,6,20);g.fillStyle='#00000030';g.fillRect(a*32+4,b*32+29,24,3)}
+ const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;const et=new THREE.CanvasTexture(ev);et.wrapS=et.wrapT=THREE.RepeatWrapping;const fm=wall=='#5b76ad'||wall=='#4f958d'?new THREE.MeshStandardMaterial({map:t,metalness:.55,roughness:.15,envMap:env}):new THREE.MeshLambertMaterial({map:t});fm.emissiveMap=et;fm.emissive=new THREE.Color(0xffffff);fm.emissiveIntensity=0;return facades[wall]=fm};
+const signs=['ढाबा','चाय घर','होटल','मिठाई','बाज़ार','कैफ़े'].map((name,i)=>{const cv=document.createElement('canvas');cv.width=256;cv.height=64;const g=cv.getContext('2d');g.fillStyle=['#7f1d1d','#14532d','#1e3a8a','#831843','#78350f','#134e4a'][i];g.fillRect(0,0,256,64);g.strokeStyle='#ffd77a';g.lineWidth=5;g.strokeRect(4,4,248,56);g.fillStyle='#fff';g.font='600 36px Mukta,sans-serif';g.textAlign='center';g.fillText(name,128,45);return new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)})});
+const walls=['#b9684a','#5b76ad','#cfa860','#80659c','#4f958d','#a7aebd'];
+const tree=(x,z)=>{cyl(.35,.5,3,0x6b4a2f,x,1.8,z,scene,8);ball(2,0x2f7d43,x,4.4,z);ball(1.4,0x46a05a,x+.8,5.6,z+.3)};
+const tower=(x,z,w,d,h,i)=>{const f=facade(walls[i%6]),roof=mat(0x6d7280);
+ add(new THREE.BoxGeometry(w,h,d),[f,f,roof,roof,f,f],x,h/2+.3,z).userData.uv=[2,h/14];
+ box(w+.6,.8,d+.6,0xe4e0d8,x,h+.5,z);box(w+.4,.5,d+.4,0xe4e0d8,x,4.6,z);
+ box(3,1.6,3,0x8b919e,x+w/5,h+1.7,z);if(h>24){cyl(.15,.15,7,0x333844,x-w/5,h+4.4,z);ball(.45,0xff4d4d,x-w/5,h+8,z)}};
+for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+ const cx=i*50+25,cz=j*50+25;box(38,.3,38,0xb8b2a8,cx,.15,cz);
+ if(i%4==0&&j%4==1){grounds.push({x:cx,z:cz});box(36,.4,36,0x58b04e,cx,.2,cz);box(3.4,.1,15,0xd9b77c,cx,.42,cz);
+  for(const a of[-6,6]){for(const b of[-.35,0,.35])cyl(.07,.07,1.3,0xfff3d0,cx+b,1.1,cz+a,scene,8);box(.9,.08,.1,0xfff3d0,cx,1.78,cz+a);box(3.4,.03,.12,0xffffff,cx,.49,cz+a*.82)}
+  add(new THREE.TorusGeometry(17,.12,6,64),0xffffff,cx,.45,cz).rotation.x=Math.PI/2;continue}
+ if(i%4==1&&j%4==0){box(36,.4,36,0x58b04e,cx,.2,cz);
+  for(const[a,b,k]of[[-9,-7,0],[9,-7,1],[-9,10,2],[9,10,3]]){const x=cx+a,z=cz+b,wall=[0xd98c6a,0xf0e2c0,0xbfd8d2,0xe8b7b0][k];
+   box(10.4,.7,10.4,0x8a8478,x,.75,z);box(10,5.4,10,wall,x,3.8,z);
+   const tri=new THREE.Shape();tri.moveTo(-6,0);tri.lineTo(6,0);tri.lineTo(0,3.8);const g=new THREE.ExtrudeGeometry(tri,{depth:11.2,bevelEnabled:false});g.translate(0,0,-5.6);
+   add(g,roofs[k%2],x,6.5,z);box(.5,.3,11.4,0x5a2a1c,x,10.35,z);
+   box(5,.3,2.4,0x6d3b22,x,4.7,z-6.1);for(const c of[-2.3,2.3])cyl(.16,.2,4,0xf7f2e8,x+c,2.6,z-7,scene,10);box(5,.25,2.6,0xbdb5a6,x,.6,z-6.2);box(3,.25,.8,0xbdb5a6,x,.5,z-7.7);
+   box(2.3,3.6,.15,0xf7f2e8,x,2.9,z-5.05);box(1.9,3.3,.25,0x6b3f1f,x,2.75,z-5.06);ball(.12,0xd4af37,x+.6,2.7,z-5.25);
+   for(const c of[-3.4,3.4]){box(2,2,.15,0xf7f2e8,x+c,3.6,z-5.04);box(1.7,1.7,.22,0x3a5f8a,x+c,3.6,z-5.05);box(.1,1.7,.26,0xf7f2e8,x+c,3.6,z-5.06);box(1.7,.1,.26,0xf7f2e8,x+c,3.6,z-5.06);
+    for(const d of[-1.25,1.25])box(.45,1.9,.18,0x2f5d46,x+c+d,3.6,z-5.1);box(2.2,.25,.5,0x8a8478,x+c,2.45,z-5.2);ball(.3,0xe0457b,x+c-.5,2.8,z-5.3);ball(.3,0xf59f00,x+c+.5,2.8,z-5.3);ball(.7,0x2f7d43,x+c,1,z-5.8)}
+   for(const c of[-5.04,5.04]){box(.15,1.8,2.2,0xf7f2e8,x+c,3.6,z);box(.22,1.5,1.9,0x3a5f8a,x+c,3.6,z)}
+   box(1,2.6,1,0x9a4a32,x+2.8,9,z+2);box(1.3,.3,1.3,0x5a2a1c,x+2.8,10.4,z+2);
+   blocks.push({x,z,r:5.2});doors.push({x,z:z-7.6,n:doors.length})}
+  tree(cx,cz+1);continue}
+ if((i+j)%5==2){box(32,.4,32,0x4a9a52,cx,.2,cz);cyl(6,6,.8,0xd9d4ca,cx,.7,cz);cyl(5,5,.3,0x4fb4e8,cx,1.1,cz);cyl(.6,1,4,0xd9d4ca,cx,2.5,cz);ball(1,0x8fd6ff,cx,5,cz);
+  for(let a=-12;a<=12;a+=8){tree(cx+a,cz-13);tree(cx+a,cz+13)}continue}
+ const n=i*3+j;
+ if(n%2){tower(cx-7.5,cz,13,28,10+rnd(24),n);tower(cx+7.5,cz,13,28,10+rnd(24),n+2)}
+ else tower(cx,cz,27,27,12+rnd(30),n);
+ for(const a of[-17,17]){tree(cx+a,cz-9);tree(cx+a,cz+9);
+  cyl(.15,.2,7,0x2b2f3a,cx+a,3.8,cz,scene,8);box(1.2,.35,.6,0x2b2f3a,cx+a*1.04,7.3,cz);ball(.35,new THREE.MeshBasicMaterial({color:0xfff1b0}),cx+a*1.04,7,cz)}
+ blocks.push({x:cx,z:cz,r:14});
+ {const sx=n%2?cx-7.5:cx,front=cz-13.5;
+  add(new THREE.PlaneGeometry(7,1.75),signs[(i+j*5)%6],sx,6.5,front-.55).rotation.y=Math.PI;
+  const glass=new THREE.MeshStandardMaterial({color:0x9bd4ff,metalness:.7,roughness:.1,envMap:env});
+  for(const a of[-4,4]){box(2.8,3.2,.2,0xf1ede4,sx+a,2.5,front-.3);box(2.4,2.8,.25,glass,sx+a,2.5,front-.32)}
+  for(let y=10;y<16;y+=4){box(8,.3,1.2,0xe4e0d8,sx,y,front-.6);box(8,.9,.12,0x333844,sx,y+.6,front-1.15)}}
+ for(const a of[-10,10]){box(3,.2,.9,0x8a5a2b,cx+a,1,cz-17.4);box(3,.8,.15,0x8a5a2b,cx+a,1.5,cz-17);for(const b of[-1.2,1.2])box(.15,.7,.8,0x2b2f3a,cx+a+b,.6,cz-17.4)}
+ if((i+j)%2)for(const a of[-13,13]){const x=cx+a,z=cz+17;cyl(.22,.4,7,0x8a6a45,x,3.8,z,scene,7);for(let k=0;k<6;k++){const l=box(.7,.12,3.6,0x2f9e54,x+Math.sin(k*1.05)*1.6,7.2,z+Math.cos(k*1.05)*1.6);l.rotation.order='YXZ';l.rotation.y=k*1.05;l.rotation.x=.35}ball(.45,0x6b4a2f,x,7.3,z)}
+ const dx=n%2?cx-7.5:cx,dz=cz-13.8;doors.push({x:dx,z:dz-1.8,n:doors.length});
+ box(3.6,4.4,.4,0x5a3418,dx,2.5,dz);box(1.5,3.9,.45,0x8a5a2b,dx-.8,2.3,dz-.05);box(1.5,3.9,.45,0x8a5a2b,dx+.8,2.3,dz-.05);
+ box(5,.35,2.2,doors.length%2?0xe11d48:0x0f9d78,dx,5,dz-1);box(3,.15,2,0xd9d4ca,dx,.38,dz-1.2);ball(.3,new THREE.MeshBasicMaterial({color:0x7dffb0}),dx,5.8,dz-.4);
+}
+const K2=.82,mid=v=>Math.floor(v/50)*50+25,pull=v=>mid(v)+(v-mid(v))*K2;
+for(const m of (Array.isArray(scene.children)&&scene.children.slice(first))||[]){if(m.scale.x>100)continue;m.position.x=pull(m.position.x);m.position.z=pull(m.position.z);
+ m.scale.x*=K2;if(Math.abs(m.rotation.x-Math.PI/2)<.01)m.scale.y*=K2;else m.scale.z*=K2}
+for(const b of blocks){b.x=pull(b.x);b.z=pull(b.z);b.r*=K2}
+for(const d of doors){d.x=pull(d.x);d.z=pull(d.z)}
+for(let k=0;k<=N;k++)for(let v=12;v<L;v+=8){if(v%50<12||v%50>38)continue;for(const a of[-.3,.3]){box(.18,.1,4,0xf4c430,k*50+a,.02,v);box(4,.1,.18,0xf4c430,v,.02,k*50+a)}}
+for(let i=0;i<N;i++)for(let j=0;j<N;j++)for(const a of[-19,19]){box(.4,.5,38,0xe4e0d8,i*50+25+a,.2,j*50+25);box(38,.5,.4,0xe4e0d8,i*50+25,.2,j*50+25+a)}
+for(let i=1;i<N;i++)for(let j=1;j<N;j++){const x=i*50+10.2,z=j*50+10.2;cyl(.18,.18,5,0x2b2f3a,x,2.8,z,scene,6);box(.7,1.8,.7,0x15161a,x,6,z);
+ [0xff3b30,0xffcc00,0x34c759].forEach((c,k)=>ball(.22,new THREE.MeshBasicMaterial({color:c}),x-.4,6.55-k*.55,z))}
+for(let i=0;i<=N;i++)for(let j=0;j<=N;j++)for(let a=-4.5;a<=4.5;a+=1.8){box(.9,.1,2.4,0xf2f2f2,i*50+a*1.6,.03,j*50+11);box(2.4,.1,.9,0xf2f2f2,i*50+11,.03,j*50+a*1.6)}
+const horizon=new THREE.Group();
+for(let k=0;k<28;k++){const a=k/28*Math.PI*2,h=45+rnd(55),m=new THREE.Mesh(new THREE.ConeGeometry(55+rnd(30),h,7),new THREE.MeshBasicMaterial({color:k%2?0x8d7fa8:0x776d99,fog:false}));m.position.set(Math.sin(a)*370,h/2-8,Math.cos(a)*370);horizon.add(m)}
+const glowSun=new THREE.Mesh(new THREE.SphereGeometry(18,20,14),new THREE.MeshBasicMaterial({color:0xfff0b8,fog:false}));glowSun.position.set(160,110,300);horizon.add(glowSun);
+for(const[r,a]of[[27,.3],[40,.14]])glowSun.add(new THREE.Mesh(new THREE.SphereGeometry(r,20,14),new THREE.MeshBasicMaterial({color:0xffe27a,transparent:true,opacity:a,fog:false,depthWrite:false})));
+for(let i=0;i<30;i++){const x=rnd(L),y=60+rnd(30),z=rnd(L),m=new THREE.MeshBasicMaterial({color:0xffe9dc,fog:false});for(let k=0;k<4;k++)ball(3+rnd(3),m,x+k*4,y+rnd(2),z)}
+/* स्थिर चीज़ों को जोड़कर एक करना, ताकि बड़ा शहर फ़ोन पर भी चले */
+function bake(list){
+ if(!Array.isArray(list))return;
+ try{const parts=new Map(),v=new THREE.Vector3(),nm=new THREE.Matrix3();
+  for(const m of list){m.updateMatrixWorld();nm.getNormalMatrix(m.matrixWorld);
+   const g=m.geometry,P=g.attributes.position,Nn=g.attributes.normal,U=g.attributes.uv,I=g.index,many=Array.isArray(m.material);
+   const groups=many?g.groups:[{start:0,count:I?I.count:P.count,materialIndex:0}];
+   for(const gr of groups){const mt=many?m.material[gr.materialIndex]:m.material,key=mt.uuid+':'+Math.floor(m.position.x/200)+':'+Math.floor(m.position.z/200);
+    let b=parts.get(key);if(!b)parts.set(key,b={mt,p:[],n:[],u:[]});
+    const sc=(many&&mt.map&&m.userData.uv)||[1,1];
+    for(let i=gr.start;i<gr.start+gr.count;i++){const k=I?I.getX(i):i;
+     v.set(P.getX(k),P.getY(k),P.getZ(k)).applyMatrix4(m.matrixWorld);b.p.push(v.x,v.y,v.z);
+     v.set(Nn.getX(k),Nn.getY(k),Nn.getZ(k)).applyMatrix3(nm).normalize();b.n.push(v.x,v.y,v.z);
+     b.u.push(U.getX(k)*sc[0],U.getY(k)*sc[1])}}}
+  const made=[];
+  for(const b of parts.values()){const g=new THREE.BufferGeometry();
+   for(const[name,arr,size]of[['position',b.p,3],['normal',b.n,3],['uv',b.u,2]])g.setAttribute(name,new THREE.Float32BufferAttribute(arr,size));
+   made.push(shade(new THREE.Mesh(g,b.mt)))}
+  scene.remove(...list);scene.add(...made);
+ }catch(e){console.warn(e)}
+}
+bake(scene.children.slice&&scene.children.slice(first));scene.add(horizon);
+/* कमरा: शहर से दूर बना, दरवाज़े से पहुँचते हैं */
+const RX=-500,RZ=-500,wallMat=new THREE.MeshLambertMaterial({color:0xf2d9b8});
+box(22,.4,18,0x9c6b43,RX,-.2,RZ);for(let a=-10;a<=10;a+=2)box(.06,.02,18,0x7a5032,RX+a,.02,RZ);
+box(22,7,.4,wallMat,RX,3.5,RZ-9);box(.4,7,18,wallMat,RX-11,3.5,RZ);box(.4,7,18,wallMat,RX+11,3.5,RZ);
+box(10,.05,6,0x8b1e3f,RX,.05,RZ+1);
+/* बिस्तर */
+box(4.6,.8,6.4,0x6b4226,RX-7.8,.5,RZ-5.2);box(4.3,.5,6,0xf7f7f7,RX-7.8,1.1,RZ-5.2);box(4.35,.55,3.8,0x3b6fd6,RX-7.8,1.15,RZ-4);box(2.8,.45,1.2,0xffffff,RX-7.8,1.55,RZ-7.6);box(4.6,2.2,.4,0x6b4226,RX-7.8,1.4,RZ-8.6);
+/* खाने की मेज़ */
+cyl(2.2,2.2,.25,0xa66a3f,RX+6,1.7,RZ+1,scene,24);cyl(.3,.6,1.6,0x6b4226,RX+6,.85,RZ+1);
+for(const a of[-.8,.8]){cyl(.75,.7,.12,0xffffff,RX+6+a,1.9,RZ+1);ball(.35,0xffe9a8,RX+6+a,2,RZ+1).scale.y=.5;ball(.2,0xd9480f,RX+6+a+.3,2,RZ+1.2);cyl(.2,.16,.5,0x7dd3fc,RX+6+a,2.1,RZ+.1)}
+for(const a of[-3,3]){box(1.3,.2,1.3,0x6b4226,RX+6+a,1,RZ+1);box(.2,1.6,1.3,0x6b4226,RX+6+a*1.2,1.8,RZ+1)}
+/* फ़्रिज, रसोई, सोफ़ा, टीवी, खिड़की */
+box(2.2,4.6,1.8,0xdfe6ee,RX+9,2.3,RZ-7.8);box(.12,1.4,.15,0x6b7280,RX+8.2,3,RZ-6.85);box(2.22,.06,1.82,0x9aa3b2,RX+9,2,RZ-7.8);
+box(5,1.8,1.8,0x2f855a,RX+5,.9,RZ-7.9);box(5.2,.2,2,0xe5e7eb,RX+5,1.9,RZ-7.9);cyl(.55,.45,.7,0x9ca3af,RX+4,2.35,RZ-7.9);cyl(.3,.3,.9,0x22c55e,RX+6,2.45,RZ-7.9);
+box(1.8,1,5,0x7c3aed,RX-9.6,.7,RZ+4);box(.6,2,5,0x6d28d9,RX-10.4,1.4,RZ+4);
+box(5,2.8,.25,0x111111,RX-.8,3.6,RZ-8.7);box(4.6,2.4,.3,new THREE.MeshBasicMaterial({color:0x38bdf8}),RX-.8,3.6,RZ-8.65);box(5,1,1.2,0x4b5563,RX-.8,.5,RZ-8.2);
+for(const a of[-10.75,10.75]){box(.1,2.6,4,0xffffff,RX+a,4,RZ);box(.12,2.3,3.7,new THREE.MeshBasicMaterial({color:0xffc58a}),RX+a*.998,4,RZ)}
+box(3,.1,1.2,0x22c55e,RX,.08,RZ+8);
+const solid=[[-7.8,-5.2,2.3,3.2],[6,1,2.2,2.2],[9,-7.8,1.1,.9],[5,-7.9,2.5,.9],[-9.9,4,1.1,2.5],[-.8,-8.3,2.5,.7]];
+const spots=[{x:-4.5,z:-4,t:'sleep',label:'सोएँ'},{x:2.7,z:1,t:'eat',label:'खाना ₹100'},{x:8,z:-5.5,t:'drink',label:'पानी ₹20'},{x:0,z:7.5,t:'out',label:'बाहर निकलें'}];
+let inside=null,sleeping=false,food=100,water=100,rest=100;
+const nearest=(list,x,z,r)=>list.find(d=>Math.hypot(d.x-x,d.z-z)<r);
+function action(){
+ if(sleeping)return null;
+ if(inside){const q=nearest(spots,man.position.x-RX,man.position.z-RZ,3);return q||null}
+ if(driving)return{t:'car',label:'उतरें'};
+ if(man.position.distanceTo(my.position)<=6)return{t:'car',label:'गाड़ी में बैठें'};
+ const f=folk.find(p=>p.g.position.distanceTo(man.position)<3);if(f)return{t:'talk',label:f.name+' से बात',p:f};
+ const d=nearest(doors,man.position.x,man.position.z,3.5);return d?{t:'in',label:'अंदर जाएँ',d}:null;
+}
+const pay=n=>{if(money<n+1){say('पैसे कम हैं।');return false}money-=n;return true};
+function use(){
+ const a=action();if(!a)return say('दरवाज़े, गाड़ी या कमरे की किसी चीज़ के पास जाएँ।');
+ if(a.t=='car')return toggle();
+ if(a.t=='talk')return chatWith(a.p);
+ if(a.t=='in'){if(wanted)return say('पहले पुलिस से बचें!');inside=a.d;man.position.set(RX,0,RZ+6);head=Math.PI;wallMat.color.setHex([0xf2d9b8,0xc9e4de,0xd9ccf1,0xf7c6c7][a.d.n%4]);say('घर के अंदर: खाना, पानी और बिस्तर।');view(1)}
+ else if(a.t=='out'){man.position.set(inside.x,0,inside.z-.5);inside=null;head=Math.PI;say('आप बाहर आ गए।');view(1)}
+ else if(a.t=='eat'){if(pay(100)){food=100;health=Math.min(100,health+20);say('वाह! पेट भर गया। 🍛')}}
+ else if(a.t=='drink'){if(pay(20)){water=100;say('ठंडा पानी पी लिया। 💧')}}
+ else{sleeping=true;for(const k in K)K[k]=false;$('fade').style.opacity=.85;man.position.set(RX-7.8,1.7,RZ-3.6);man.rotation.set(-Math.PI/2,0,0);
+  setTimeout(()=>{sleeping=false;$('fade').style.opacity=0;man.rotation.set(0,0,0);man.position.set(RX-4.5,0,RZ-4);rest=health=100;say('अच्छी नींद आई!')},2500)}
+}
+/* गाड़ी: बगल की आकृति को चौड़ाई देकर बना ढाँचा */
+const side=(pts,w,c,p,bev)=>{const s=new THREE.Shape();s.moveTo(pts[0][0],pts[0][1]);for(const q of pts.slice(1))s.lineTo(q[0],q[1]);
+ const g=new THREE.ExtrudeGeometry(s,{depth:w,bevelEnabled:true,bevelSize:bev,bevelThickness:bev,bevelSegments:3});g.rotateY(-Math.PI/2);g.translate(w/2,0,0);return add(g,c,0,0,0,p)};
+const car=c=>{const g=new THREE.Group(),paint=new THREE.MeshStandardMaterial({color:c,metalness:.55,roughness:.25,envMap:env});
+ side([[-2.3,.65],[2.3,.65],[2.4,1.05],[1.9,1.35],[.9,1.45],[-2,1.45],[-2.35,1.2]],2.1,paint,g,.18);
+ side([[-1.55,1.5],[.95,1.5],[.25,2.25],[-1,2.25]],1.8,new THREE.MeshStandardMaterial({color:0x1b2a4a,metalness:.9,roughness:.08,envMap:env}),g,.08);
+ box(1.95,.14,1.35,paint,0,2.34,-.38,g);box(2,.1,.5,paint,0,1.75,-2.15,g);
+ const wheels=[];
+ for(const a of[-1.2,1.2])for(const b of[-1.5,1.55]){const w=new THREE.Group();w.position.set(a,.62,b);g.add(w);
+  cyl(.62,.62,.5,0x15161a,0,0,0,w,20).rotation.z=Math.PI/2;cyl(.34,.34,.54,0xd5dae3,0,0,0,w,12).rotation.z=Math.PI/2;box(.58,.1,.56,0x6b7280,0,0,0,w);wheels.push(w)}
+ for(const a of[-.75,.75]){box(.5,.25,.15,new THREE.MeshBasicMaterial({color:0xfff6c2}),a,1.1,2.53,g);box(.5,.22,.15,new THREE.MeshBasicMaterial({color:0xff3344}),a,1.2,-2.52,g);box(.35,.25,.3,paint,a*1.7,1.65,.75,g)}
+box(1.1,.35,.12,0x14161c,0,.85,2.55,g);for(let y=.76;y<1;y+=.11)box(1,.03,.14,0xaab2c0,0,y,2.56,g);
+ for(const z of[2.5,-2.45])box(2.35,.28,.35,0x1d2029,0,.62,z,g);
+ for(const a of[-1.17,1.17]){box(.12,.22,2,0x1d2029,a,.66,0,g);box(.06,.06,.4,0xd5dae3,a,1.3,-.2,g);
+  for(const b of[-1.5,1.55]){const arch=add(new THREE.TorusGeometry(.7,.09,8,16,Math.PI),0x15161a,a,.62,b,g);arch.rotation.y=Math.PI/2}}
+ for(const a of[-.6,.6])cyl(.12,.12,.35,0xd5dae3,a,.6,-2.65,g,10).rotation.x=Math.PI/2;
+ box(.8,.25,.04,0xf8f8f8,0,.95,-2.6,g);
+ g.userData.wheels=wheels;scene.add(g);return g};
+const my=car(0xe11d48);my.position.set(0,0,19);
+/* खिलाड़ी: इंसानी अनुपात वाला शरीर, घूमते घुटने और कोहनी */
+const man=new THREE.Group();scene.add(man);man.position.set(0,0,12);
+const std=(c,r=.75)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const skin=std(0xc98a62,.6),shirt=std(0x1d4e89),jeans=std(0x26344f,.9),hair=std(0x17100c,.5),shoe=std(0xe9e9e9,.5),lip=std(0x9c4a45,.5),white=std(0xffffff,.3),dark=std(0x1a120e,.3),belt=std(0x2a1b10,.4);
+/* गोल आकार: ऊँचाई और चौड़ाई के बिंदुओं को घुमाकर */
+const turned=(pts,m,p,depth=1)=>{const o=add(new THREE.LatheGeometry(pts.map(([r,y])=>new THREE.Vector2(r,y)),24),m,0,0,0,p);o.scale.z=depth;return o};
+const oval=(r,m,x,y,z,p,sx,sy,sz)=>{const o=ball(r,m,x,y,z,p);o.geometry=new THREE.SphereGeometry(r,24,18);o.scale.set(sx,sy,sz);return o};
+turned([[0,1.28],[.34,1.3],[.32,1.55],[.34,1.75],[.44,2.05],[.47,2.25],[.38,2.38],[.15,2.46],[0,2.47]],shirt,man,.62);
+turned([[0,1.08],[.3,1.12],[.37,1.28],[.34,1.42],[0,1.43]],jeans,man,.68);
+turned([[.345,1.36],[.35,1.43],[.34,1.44]],belt,man,.68);box(.1,.08,.04,0xd4af37,0,1.4,.24,man);
+cyl(.12,.14,.24,skin,0,2.53,0,man,18);
+for(const a of[-.1,.1]){const c=box(.17,.05,.1,shirt,a,2.45,.2,man);c.rotation.z=a*4}
+for(let y=1.6;y<2.3;y+=.2)ball(.022,white,0,y,.3,man);
+/* सिर और चेहरा */
+oval(.3,skin,0,2.88,0,man,.92,1.12,.96);oval(.2,skin,0,2.76,.07,man,1.05,.8,1);
+oval(.315,hair,0,2.99,-.05,man,.98,.85,1.02);oval(.2,hair,.04,3.16,.1,man,1.3,.55,1);oval(.2,hair,0,2.86,-.16,man,1.2,1.1,.8);
+for(const a of[-.105,.105]){oval(.045,white,a,2.91,.265,man,1.2,.75,.6);ball(.022,dark,a,2.91,.292,man);const brow=box(.12,.028,.04,hair,a,2.985,.285,man);brow.rotation.z=-a}
+for(const a of[-.285,.285])oval(.07,skin,a,2.87,-.01,man,.5,1.1,.8);
+const nose=cyl(.018,.05,.14,skin,0,2.83,.3,man,10);nose.rotation.x=-.3;oval(.042,skin,0,2.775,.31,man,1.2,.8,.9);
+oval(.05,lip,0,2.69,.27,man,1.6,.45,.6);
+const joints=[];
+const bone=(a,b,len,m,p)=>{cyl(a,b,len,m,0,-len/2,0,p,18);ball(a,m,0,0,0,p);ball(b,m,0,-len,0,p)};
+const pivot=(x,y,p)=>{const g=new THREE.Group();g.position.set(x,y,0);p.add(g);return g};
+const legs=[-.18,.18].map(a=>{const g=pivot(a,1.22,man);bone(.18,.135,.56,jeans,g);const low=pivot(0,-.56,g);joints.push(low);bone(.135,.095,.52,jeans,low);
+ oval(.14,shoe,0,-.56,.1,low,.95,.7,1.8);box(.24,.05,.5,0x333333,0,-.64,.1,low);return g});
+const arms=[-.53,.53].map(a=>{const g=pivot(a,2.24,man);oval(.125,shirt,0,0,0,g,1,1,.9);bone(.13,.1,.5,shirt,g);const low=pivot(0,-.5,g);joints.push(low);bone(.095,.065,.44,skin,low);
+ oval(.08,skin,0,-.52,0,low,.65,1.15,1);for(let k=0;k<4;k++)cyl(.018,.015,.12,skin,0,-.63,-.055+k*.037,low,8);
+ const thumb=cyl(.022,.018,.11,skin,0,-.52,.09,low,8);thumb.rotation.x=-.6;return g});
+/* सिर एक समूह में, और हर किसी के पास मोबाइल */
+const head3=new THREE.Group();head3.name='head';head3.position.y=2.6;
+if(Array.isArray(man.children))for(const m of man.children.filter(m=>m.position.y>2.6)){m.position.y-=2.6;head3.add(m)}
+man.add(head3);head3.scale.set(.9,.9,.9);man.scale.set(.94,1.06,.94);
+const handset=(p,x,y,z)=>{const g=new THREE.Group();g.name='mob';g.position.set(x,y,z);p.add(g);box(.13,.26,.04,0x111318,0,0,0,g);box(.1,.2,.045,new THREE.MeshBasicMaterial({color:0x7dd3fc}),0,0,0,g);return g};
+handset(joints[joints.length-1],0,-.58,.1);
+const traffic=[];
+for(let i=0;i<56;i++){const ax=i%2,dir=i%4<2?1:-1,lane=(1+(i*5)%(N-1))*50+(ax?dir:-dir)*4.8,m=car([0xe5484d,0x4c6ef5,0xf2f2f2,0xf59f00][i%4]);
+ m.position.set(ax?rnd(L):lane,0,ax?lane:rnd(L));m.rotation.y=ax?dir*Math.PI/2:(dir>0?0:Math.PI);traffic.push({m,ax,dir,v:9+rnd(6)})}
+const goal=new THREE.Group();scene.add(goal);
+const glow=new THREE.MeshBasicMaterial({color:0xffc83d,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false});
+goal.add(new THREE.Mesh(new THREE.CylinderGeometry(3,3,16,24,1,true),glow));
+const parcel=new THREE.Group();parcel.position.y=-4.5;goal.add(parcel);box(2,2,2,0xc98a4b,0,0,0,parcel);box(2.05,.35,2.05,0xe11d48,0,0,0,parcel);box(.35,2.05,2.05,0xe11d48,0,0,0,parcel);
+const ring=add(new THREE.TorusGeometry(3.2,.25,10,32),new THREE.MeshBasicMaterial({color:0xffc83d}),0,-6.6,0,goal);ring.rotation.x=Math.PI/2;
+let driving=false,head=0,speed=0,money=2000,done=0,health=100,hurt=0,walk=0,carry=false;
+const me=()=>driving?my:man;
+/* पुलिस: सड़कों के बीच की रेखा पर गश्त, तेज़ रफ़्तार पर पीछा */
+let wanted=false,away=0;
+const DIRS=[[1,0],[-1,0],[0,1],[0,-1]],HOMES=[[150,150],[250,50],[50,250],[450,450],[700,200],[200,700],[750,750],[450,800]];
+const cops=HOMES.map(([x,z],i)=>{const m=car(0x10131c);m.position.set(x,0,z);
+ box(2.16,.6,1.7,0xf5f7fa,0,1.15,-.2,m);
+ const red=box(.6,.22,.4,new THREE.MeshBasicMaterial({color:0xff2233}),-.4,2.52,-.4,m),blue=box(.6,.22,.4,new THREE.MeshBasicMaterial({color:0x2266ff}),.4,2.52,-.4,m);
+ return{m,red,blue,dir:DIRS[i%4]}});
+const sendHome=()=>{wanted=false;away=0;cops.forEach((c,i)=>c.m.position.set(HOMES[i][0],0,HOMES[i][1]))};
+function police(dt,o,now){
+ let near=1e9;
+ for(const c of cops){const p=c.m.position;let left=(wanted?32:9)*dt;
+  while(left>0){const[dx,dz]=c.dir,v=dx?p.x:p.z,sg=dx||dz,next=(sg>0?Math.floor(v/50+1e-6)+1:Math.ceil(v/50-1e-6)-1)*50,go=Math.min(left,Math.abs(next-v));
+   p.x+=dx*go;p.z+=dz*go;left-=go;
+   if(Math.abs((dx?p.x:p.z)-next)<1e-6){p.x=Math.round(p.x*1e3)/1e3;p.z=Math.round(p.z*1e3)/1e3;
+    let opts=DIRS.filter(([a,b])=>p.x+a*50>=0&&p.x+a*50<=L&&p.z+b*50>=0&&p.z+b*50<=L&&!(a==-dx&&b==-dz));
+    const score=([a,b])=>wanted?Math.hypot(p.x+a*25-o.position.x,p.z+b*25-o.position.z):Math.random();
+    c.dir=opts.map(d=>[score(d),d]).sort((a,b)=>a[0]-b[0])[0][1]}}
+  c.m.rotation.y=Math.atan2(c.dir[0],c.dir[1]);for(const w of c.m.userData.wheels)w.rotation.x+=(wanted?32:9)*dt/.62;
+  const flash=wanted&&Math.floor(now*6)%2;c.red.visible=!wanted||!flash;c.blue.visible=!wanted||!!flash;
+  near=Math.min(near,p.distanceTo(o.position))}
+ if(!wanted)return;
+ if(near<7){money=Math.max(0,money-500);say('पुलिस ने पकड़ लिया! ₹500 जुर्माना।');speed=0;sendHome()}
+ else{away=near>70?away+dt:0;if(away>5){wanted=false;say('आप पुलिस से बच निकले!')}}
+}
+let audio=null,tone=null,vol=null;
+function siren(now){if(!audio)return;vol.gain.value=wanted&&!inside?.05:0;tone.frequency.value=Math.floor(now*3)%2?660:880}
+const map=$('map').getContext('2d');
+function radar(o){map.clearRect(0,0,110,110);
+ const dot=(p,c,r)=>{map.fillStyle=c;map.beginPath();map.arc(8+p.x/L*94,8+p.z/L*94,r,0,7);map.fill()};
+ map.strokeStyle='#ffffff30';for(let k=0;k<=N;k++){const v=8+k*94/N;map.beginPath();map.moveTo(v,8);map.lineTo(v,102);map.moveTo(8,v);map.lineTo(102,v);map.stroke()}
+ dot(goal.position,'#ffc83d',5);for(const c of cops)dot(c.m.position,'#ff3344',4);for(const r of others.values()){const p=r.man.visible?r.man.position:r.car.position;if(p.x>=0)dot(p,'#4c8dff',4)};dot(o.position,'#3dffb0',4)}
+function newGoal(){let x,z;do{x=(1+Math.floor(rnd(N-1)))*50;z=10+rnd(L-20);if(rnd(1)<.5)[x,z]=[z,x]}while(Math.hypot(x-me().position.x,z-me().position.z)<70);goal.position.set(x,7,z)}
+const say=t=>$('msg').textContent=t;
+const free=(x,z,r)=>x>-7.5&&z>-7.5&&x<L+7.5&&z<L+7.5&&!blocks.some(b=>Math.abs(x-b.x)<b.r+r&&Math.abs(z-b.z)<b.r+r);
+function toggle(){
+ if(driving){if(Math.abs(speed)>4)return say('पहले गाड़ी धीमी करें।');
+  let out=[1,-1].map(s=>[my.position.x+Math.cos(head)*2.6*s,my.position.z-Math.sin(head)*2.6*s]).find(p=>free(p[0],p[1],.6));
+  if(!out)return say('यहाँ उतरने की जगह नहीं है।');
+  driving=false;speed=0;man.position.set(out[0],0,out[1]);man.visible=true}
+ else{if(man.position.distanceTo(my.position)>6)return say('गाड़ी के पास जाएँ।');driving=true;man.visible=false;head=my.rotation.y;say('गाड़ी चालू है। पीले घेरे तक जाएँ।')}
+ }
+const K={};
+const J={x:0,y:0};let boost=false,pid=null;
+const clamp=v=>Math.max(-1,Math.min(1,v));
+function drag(e){const b=$('stick').getBoundingClientRect();let x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2;
+ if($('game').classList.contains('rot'))[x,y]=[y,-x];
+ const d=Math.max(1,Math.hypot(x,y)/48);x/=d;y/=d;J.x=x/48;J.y=y/48;$('knob').style.transform=`translate(${x}px,${y}px)`}
+function release(){pid=null;J.x=J.y=0;$('knob').style.transform=''}
+$('stick').onpointerdown=e=>{e.preventDefault();pid=e.pointerId;$('stick').setPointerCapture&&$('stick').setPointerCapture(pid);drag(e)};
+$('stick').onpointermove=e=>{if(e.pointerId===pid)drag(e)};
+$('stick').onpointerup=$('stick').onpointercancel=$('stick').onlostpointercapture=release;
+$('n').onpointerdown=e=>{e.preventDefault();boost=true};$('n').onpointerup=$('n').onpointerleave=$('n').onpointercancel=()=>boost=false;
+$('e').onclick=use;
+onkeydown=e=>{if(e.target&&e.target.tagName==='INPUT')return;if(e.key.startsWith('Arrow')){e.preventDefault();K[e.key]=true}else if(e.key.toLowerCase()=='e'&&!e.repeat)use()};
+onkeyup=e=>K[e.key]=false;onblur=()=>{for(const k in K)K[k]=false;boost=false;release()};
+/* पेज के मालिक के लिए अनलिमिटेड पैसे */
+let rich=false;
+const cash=()=>rich?'₹∞':'₹'+Math.floor(money);
+if(window.claude&&claude.use)claude.use('user').then(async u=>{rich=!!(await u?.isOwner());if(rich)say('मालिक मोड: पैसे अनलिमिटेड! 💰')}).catch(()=>{});
+function needs(dt){
+ if(rich)money=1e9;
+ food=Math.max(0,food-dt*.45);water=Math.max(0,water-dt*.6);rest=Math.max(0,rest-dt*.3);
+ if(!food||!water||!rest)health-=dt*.7;
+ $('need').textContent='🍛 '+Math.round(food)+' · 💧 '+Math.round(water)+' · 😴 '+Math.round(rest);
+ const a=action();$('e').textContent=a?a.label:'…';
+}
+function indoor(dt){
+ if(sleeping)return;
+ let x=clamp((K.ArrowRight?1:0)-(K.ArrowLeft?1:0)+J.x),z=clamp((K.ArrowDown?1:0)-(K.ArrowUp?1:0)+J.y);if(Math.hypot(x,z)<.15)x=z=0;
+ const ok=(a,b)=>Math.abs(a-RX)<10.2&&b>RZ-8.2&&b<RZ+8.6&&!solid.some(q=>Math.abs(a-RX-q[0])<q[2]+.5&&Math.abs(b-RZ-q[1])<q[3]+.5);
+ if(x||z){head=Math.atan2(x,z);walk+=dt*10;
+  if(ok(man.position.x+x*7*dt,man.position.z))man.position.x+=x*7*dt;
+  if(ok(man.position.x,man.position.z+z*7*dt))man.position.z+=z*7*dt}
+ else walk=0;
+ man.rotation.y=head;swing();
+}
+function swing(){legs[0].rotation.x=Math.sin(walk)*.7;legs[1].rotation.x=-legs[0].rotation.x;arms[0].rotation.x=-legs[0].rotation.x;arms[1].rotation.x=legs[0].rotation.x;joints[0].rotation.x=Math.max(0,-Math.sin(walk))*.9;joints[1].rotation.x=Math.max(0,Math.sin(walk))*.9;joints[2].rotation.x=joints[3].rotation.x=-.35}
+function step(dt){
+ needs(dt);
+ if(inside){siren(0);indoor(dt);if(health<=0)over();$('hud').textContent='घर के अंदर · '+cash()+' · सेहत '+Math.max(0,Math.round(health));$('spd').textContent='0 km/h';return}
+ const turn=clamp((K.ArrowLeft?1:0)-(K.ArrowRight?1:0)-J.x),go=boost&&driving?1:clamp((K.ArrowUp?1:0)-(K.ArrowDown?1:0)-J.y*1.25),o=me();
+ if(driving){speed+=go*(boost||K.n?55:22)*dt;speed*=Math.pow(go?.75:.25,dt);speed=Math.max(-10,Math.min(50,speed));head+=turn*1.9*dt*Math.max(-1,Math.min(1,speed/8))}
+ else{head+=turn*2.6*dt;speed=go*9;walk+=speed*dt*1.4;swing()}
+ const x=o.position.x+Math.sin(head)*speed*dt,z=o.position.z+Math.cos(head)*speed*dt;
+ const rad=driving?1.3:.6;
+ if(free(x,z,rad))o.position.set(x,0,z);
+ else if(free(x,o.position.z,rad)){o.position.set(x,0,o.position.z);speed*=.96}
+ else if(free(o.position.x,z,rad)){o.position.set(o.position.x,0,z);speed*=.96}
+ else speed=0;
+ o.rotation.y=head;hurt-=dt;if(driving)for(const w of my.userData.wheels)w.rotation.x+=speed*dt/.62;
+ for(const t of traffic){const p=t.m.position,k=t.ax?'x':'z';t.m.visible=p.distanceTo(o.position)<190;
+  const ahead=(o.position[k]-p[k])*t.dir,side=Math.abs(t.ax?o.position.z-p.z:o.position.x-p.x);
+  if(!(ahead>0&&ahead<7&&side<2.5)){p[k]=(p[k]+t.dir*t.v*dt+L)%L;for(const w of t.m.userData.wheels)w.rotation.x+=t.v*dt/.62}
+  if(hurt<=0&&p.distanceTo(o.position)<(driving?3.6:2.4)){health-=driving?10:20;hurt=1.5;speed=-speed*.4;say('टक्कर! सेहत घट गई।')}}
+ goal.rotation.y+=dt;
+ const kmh=Math.round(Math.abs(driving?speed:0)*4);
+ if(kmh>150){money=Math.max(0,money-60*dt);if(!wanted){wanted=true;away=0;say('तेज़ रफ़्तार! पैसे कट रहे हैं और पुलिस पीछे है।')}}
+ police(dt,o,performance.now()/1000);siren(performance.now()/1000);
+ $('spd').textContent=kmh+' km/h'+(wanted?' · 🚨':'');$('spd').className=kmh>150?'over':'';
+ cam.fov=65+Math.max(0,kmh-60)*.12;cam.updateProjectionMatrix();radar(o);
+ if(Math.hypot(o.position.x-goal.position.x,o.position.z-goal.position.z)<4){
+  if(!carry){carry=true;say('पार्सल मिल गया! अब नए घेरे पर पहुँचाएँ।')}
+  else{carry=false;done++;money+=500;say('मिशन पूरा! ₹500 मिले।')}
+  newGoal()}
+ if(health<=0||money<=0)over();
+ const a=Math.atan2(goal.position.x-o.position.x,goal.position.z-o.position.z)-head;
+ const arrow='↑↖←↙↓↘→↗'[((Math.round(a/(Math.PI/4))%8)+8)%8];
+ $('hud').textContent=(carry?'पहुँचाएँ ':'पार्सल ')+arrow+' · '+cash()+' · 🪙'+coins+' · सेहत '+Math.max(0,Math.round(health));
+}
+function over(){say('खेल खत्म! '+done+' मिशन पूरे। नया खेल शुरू हुआ।');sendHome();speed=0;money=2000;done=0;carry=false;health=food=water=rest=100;
+ if(inside){man.position.set(inside.x,0,inside.z-.5);inside=null}newGoal()}
+function view(k){
+ if(inside){const s=Math.max(1,1.1/cam.aspect||1);cam.position.set(RX,17*s,RZ+15*s);cam.lookAt(RX,0,RZ-1);cam.fov=55;cam.updateProjectionMatrix();sun.position.set(RX+15,40,RZ+25);sun.target.position.set(RX,0,RZ);return}const o=me(),far=driving?13:6,t=new THREE.Vector3(o.position.x-Math.sin(head)*far,driving?7:4.2,o.position.z-Math.cos(head)*far);
+ cam.position.lerp(t,k);sun.position.set(o.position.x+45,80,o.position.z+30);sun.target.position.set(o.position.x,0,o.position.z);cam.lookAt(o.position.x+Math.sin(head)*5,2,o.position.z+Math.cos(head)*5)}
+newGoal();view(1);
+/* मल्टीप्लेयर: हर खिलाड़ी अपनी जगह बाकी सबको बताता है */
+let room=null,sent=0;const others=new Map();
+function sync(t){
+ if(!room)return;
+ if(t-sent>80){sent=t;const o=me();room.presence({x:+o.position.x.toFixed(1),z:+o.position.z.toFixed(1),h:+head.toFixed(2),d:driving,m:chatText,n:chatSeq,r:inside?inside.n:-1}).catch(()=>{})}
+ const seen=new Set();
+ for(const p of room.peers()){const q=p.presence;
+  if(p.sameTab||![q.x,q.z,q.h].every(Number.isFinite))continue;
+  seen.add(p.peer);let r=others.get(p.peer);const fresh=!r;
+  if(!r){r={man:man.clone(),car:car(0x2563eb)};scene.add(r.man);others.set(p.peer,r);r.man.position.set(q.x,0,q.z);r.car.position.set(q.x,0,q.z)}
+  if(fresh)r.n=q.n;else if(q.n!==r.n&&typeof q.m==='string'){r.n=q.n;const t=q.m.slice(0,80);line('दोस्त',t);say('💬 दोस्त: '+t)}
+  const g=q.d?r.car:r.man;const here=(q.r??-1)===(inside?inside.n:-1);r.man.visible=here&&!q.d;r.car.visible=here&&!!q.d;
+  g.position.set(g.position.x+(q.x-g.position.x)*.25,0,g.position.z+(q.z-g.position.z)*.25);g.rotation.y=q.h}
+ for(const[id,r]of others)if(!seen.has(id)){scene.remove(r.man,r.car);others.delete(id)}
+ $('mp').textContent=others.size?'मल्टीप्लेयर: '+(others.size+1)+' खिलाड़ी':'दोस्त का इंतज़ार…';
+}
+if(window.claude&&claude.use)claude.use('room').then(r=>{room=r}).catch(()=>{});
+let last=0;
+/* मोबाइल फ़ोन */
+const tell=t=>{$('screen').textContent=t;say(t)};
+$('mob').onclick=()=>{$('phone').hidden=!$('phone').hidden;$('chat').hidden=true;$('screen').textContent='क्या करना है?'};
+$('pclose').onclick=()=>{$('phone').hidden=true};
+$('pcar').onclick=()=>{if(inside||driving)return tell('पहले पैदल बाहर आएँ।');const x=Math.round(man.position.x/50)*50;my.position.set(x,0,Math.max(0,Math.min(L,man.position.z)));tell('गाड़ी पास वाली सड़क पर आ गई।')};
+$('pground').onclick=()=>{if(inside||wanted)return tell('अभी टैक्सी नहीं आ सकती।');
+ const o=me(),q=[...grounds].sort((a,b)=>Math.hypot(a.x-o.position.x,a.z-o.position.z)-Math.hypot(b.x-o.position.x,b.z-o.position.z))[0];
+ speed=0;o.position.set(q.x-(driving?10:0),0,q.z);view(1);$('phone').hidden=true;say('मैदान आ गया! बच्चों से बात करें।')};
+let callee=null;
+function call(p){callee=p;$('phone').hidden=true;$('chat').hidden=false;if(p){line('सूचना',p.name+' से फ़ोन पर बात');answer(p,'हेलो')}else line('सूचना','दोस्त को संदेश लिखें')}
+$('pcall').onclick=()=>{$('contacts').hidden=!$('contacts').hidden};
+/* दिन और रात: पूरा चक्र 4 मिनट */
+let clock=0;
+const lamp=new THREE.PointLight(0xfff0c0,0,45,1.5);scene.add(lamp);
+let engine=null,engVol=null;
+function world(dt){
+ clock+=dt;
+ if(engine){engine.frequency.value=45+Math.abs(speed)*4;engVol.gain.value=driving&&!inside?.025:0}
+ const day=inside?1:Math.max(0,Math.min(1,.65+Math.cos(clock/240*Math.PI*2)*.8)),night=1-day;
+ hemi.intensity=.28+day*.47;sun.intensity=.12+day*.85;
+ sky.material.color.setRGB(.16+day*.84,.2+day*.8,.36+day*.64);
+ scene.fog.color.setRGB(.08+day*.68,.1+day*.76,.2+day*.76);scene.background.copy(scene.fog.color);
+ for(const k in facades)facades[k].emissiveIntensity=night;
+ glowSun.visible=day>.1;glowSun.position.set(Math.sin(clock/240*Math.PI*2)*150,30+day*55,330);
+ const o=me();lamp.position.set(o.position.x+Math.sin(head)*7,3,o.position.z+Math.cos(head)*7);lamp.intensity=driving&&!inside?night*1.6:0;
+}
+/* दोस्तों से लिखकर बात */
+let chatText='',chatSeq=0;
+function line(who,text){const p=document.createElement('div');p.textContent=who+': '+text;$('log').appendChild(p);while($('log').childElementCount>6)$('log').firstChild.remove()}
+function send(t){t=String(t).trim().slice(0,80);if(!t)return;chatText=t;chatSeq=Date.now();line('आप',t);const p=callee||nearby();if(p)answer(p,t);else if(!others.size)line('सूचना','किसी के पास जाकर बात करें।')}
+$('talk').onclick=()=>{callee=null;$('chat').hidden=!$('chat').hidden};
+for(const b of $('quick').children||[])b.onclick=()=>send(b.textContent);
+$('say').onsubmit=e=>{e.preventDefault();send($('text').value);$('text').value=''};
+/* शहर के लोग: खिलाड़ी के आसपास फ़ुटपाथ पर चलते हैं */
+const names=['रवि','प्रिया','इमरान','सिमरन'];
+const replies=['नमस्ते! कैसे हो?','पीले घेरे पर पार्सल मिलेगा।','तेज़ गाड़ी मत चलाना, पुलिस घूम रही है!','ढाबे का खाना बढ़िया है।','सड़क पर सिक्के पड़े हैं, उठा लो!','भूख लगी हो तो किसी घर में चले जाओ।'];
+const tops=[0xb91c1c,0x15803d,0x7e22ce,0xc2410c,0x0f766e,0xbe185d].map(c=>std(c));
+const skins=[0xc98a62,0xe0ac82,0xa96f4c].map(c=>std(c,.6)),pants=[0x26344f,0x3f3f46,0x5b4636].map(c=>std(c,.9));
+const GIRLS=['प्रिया','नेहा','सिमरन','कविता','फ़ातिमा','मुन्नी','पिंकी','गुड़िया'];
+function dress(g,name,i){let h=null;g.traverse(o=>{if(o.material===skin)o.material=skins[i%3];if(o.material===jeans)o.material=pants[(i+1)%3];if(o.name==='head')h=o});
+ if(h&&GIRLS.includes(name)){oval(.28,hair,0,.18,-.2,h,1.1,1.4,.7);oval(.13,hair,0,-.12,-.34,h,.8,2,.8)}}
+function relocate(p,o){const road=Math.round(o.position.x/50)*50+(Math.floor(rnd(3))-1)*50,x=Math.max(0,Math.min(L,road))+(rnd(1)<.5?-11:11),z=o.position.z+(rnd(1)<.5?-1:1)*(12+rnd(50));
+ p.g.position.set(x,0,Math.max(2,Math.min(L-2,z)));p.dir=rnd(1)<.5?1:-1}
+const folk=names.map((name,i)=>{const g=man.clone();g.visible=true;g.traverse(m=>{if(m.material===shirt)m.material=tops[i%6];m.castShadow=false});scene.add(g);
+ dress(g,name,i);const part=m=>g.children[man.children.indexOf(m)];const p={g,name,dir:1,v:1.6+rnd(1.2),step:rnd(6),stop:0,legs:legs.map(part),arms:arms.map(part)};
+ g.position.set(i%2?11:-11,0,14+i*12);return p});
+['गोलू','मुन्नी','चिंटू','पिंकी'].forEach((name,k)=>{const g=man.clone();g.visible=true;g.scale.set(.6,.6,.6);g.traverse(m=>{if(m.material===shirt)m.material=tops[(k+2)%6];m.castShadow=false;if(m.name==='head')m.scale.set(1.25,1.25,1.25);if(m.name==='mob')m.visible=false});
+ dress(g,name,k+1);handset(g,.3,1.35,.3);scene.add(g);
+ const part=m=>g.children[man.children.indexOf(m)];folk.push({g,name,kid:k+1,stop:0,legs:legs.map(part),arms:arms.map(part)})});
+for(const p of[...folk,null]){const b=document.createElement('button');b.textContent=p?p.name:'मेरा दोस्त';b.onclick=()=>call(p);$('contacts').appendChild(b)}
+const ball3=ball(.2,0xc81e1e,0,-20,0,scene),bat=new THREE.Group();scene.add(bat);
+box(.3,1.3,.12,0xd8a25e,0,-.75,0,bat);cyl(.06,.06,.5,0x1f2937,0,0,0,bat,8);
+let match=0;
+const mix=(a,b,t)=>a+(b-a)*Math.max(0,Math.min(1,t));
+/* मैदान के बीच से दूरी: गेंदबाज़, बल्लेबाज़, कीपर, तीन फ़ील्डर */
+const POS=[[.9,5.2],[0,-11],[0,8.5],[-10,-2],[10,-4],[7,9]];
+function cricket(dt,c,kids){
+ if(!kids.some(p=>p.stop>0))match+=dt;
+ const t=match%5,f=3,land=[POS[f][0]*.85,POS[f][1]*.85+2];
+ kids.forEach((p,i)=>{let[x,z]=POS[i],run=0,face=Math.atan2(-x,-z),arm=0;
+  if(i===0){face=Math.PI}
+  if(i===1){z=t<1.5?mix(-11,-5.5,t/1.5):mix(-5.5,-11,(t-3.8)/1.2);face=t>3.8?Math.PI:0;run=t<1.5||t>3.8;if(t>1.1&&t<1.7)arm=-(t-1.1)/.6*Math.PI*2}
+  if(i===f&&t>2.3){const k=t<3.4?(t-2.3)/1.1:1-(t-3.9)/1.1;x=mix(x,land[0],k);z=mix(z,land[1],k);run=t<3.4||t>3.9;face=t<3.4?Math.atan2(land[0]-POS[i][0],land[1]-POS[i][1]):Math.atan2(-x,-5.5-z);if(t>3.4&&t<3.9)arm=-2.4}
+  p.g.position.set(c.x+x*K2,.4,c.z+z*K2);p.g.rotation.y=p.stop>0?Math.atan2(man.position.x-p.g.position.x,man.position.z-p.g.position.z):face;
+  const a=run?Math.sin(match*11)*.8:0;p.legs[0].rotation.x=a;p.legs[1].rotation.x=-a;p.arms[0].rotation.x=i===0?-.7:-a;p.arms[1].rotation.x=i===0?-.7:arm||a});
+ bat.position.set(c.x+.35*K2,1.7,c.z+5.2*K2);bat.rotation.x=t>2.1&&t<2.7?mix(.9,-1.8,(t-2.1)/.4):.25;
+ let x=0,y=1.5,z=-11;
+ if(t<1.5){z=mix(-11,-5.5,t/1.5)}
+ else if(t<2.3){const k=(t-1.5)/.8;z=mix(-5.5,5,k);y=k<.65?mix(2.3,.6,k/.65):mix(.6,1.3,(k-.65)/.35)}
+ else if(t<3.4){const k=(t-2.3)/1.1;x=mix(0,land[0],k);z=mix(5,land[1],k);y=mix(1.3,.7,k)+Math.sin(k*Math.PI)*5}
+ else if(t<4.6){const k=(t-3.4)/1.2;x=mix(land[0],0,k);z=mix(land[1],-9,k);y=1.2+Math.sin(k*Math.PI)*2.5}
+ ball3.position.set(c.x+x*K2,y,c.z+z*K2);
+}
+function people(dt){
+ const o=me();let home=null,best=1e9;
+ for(const q of grounds){const d=Math.hypot(q.x-o.position.x,q.z-o.position.z);if(d<best){best=d;home=q}}
+ const playing=!inside&&best<80;ball3.visible=bat.visible=playing;if(playing)cricket(dt,home,folk.filter(p=>p.kid));
+ for(const p of folk){
+  if(p.kid){p.g.visible=!inside&&best<80;p.stop-=dt;continue}
+p.g.visible=!inside&&p.g.position.distanceTo(o.position)<75;
+  if(inside)continue;
+  if(p.g.position.distanceTo(o.position)>90)relocate(p,o);
+  p.stop-=dt;let a=0;
+  if(p.stop<=0){p.step+=dt*p.v*3;a=Math.sin(p.step)*.5;p.g.position.z+=p.dir*p.v*dt;if(p.g.position.z<2||p.g.position.z>L-2)p.dir*=-1;p.g.rotation.y=p.dir>0?0:Math.PI}
+  p.legs[0].rotation.x=a;p.legs[1].rotation.x=-a;p.arms[0].rotation.x=-a;p.arms[1].rotation.x=a}
+}
+const pick=a=>a[Math.floor(rnd(a.length))];
+const nearby=()=>inside||driving?null:folk.find(p=>p.g.position.distanceTo(man.position)<5);
+function answer(p,q){
+ const t=/हाल|कैसे|कैसी/.test(q)?pick(['मैं बढ़िया हूँ! आप सुनाओ?','सब मज़े में, आप कैसे हो?']):
+  /नाम/.test(q)?'मेरा नाम '+p.name+' है।':
+  /क्रिकेट|खेल/.test(q)?(p.kid?'हाँ, क्रिकेट चल रहा है! आप भी देखो।':'क्रिकेट मुझे भी पसंद है!'):
+  /कर रह/.test(q)?(p.kid?'हम मैदान में खेल रहे हैं!':'बस टहलने निकले हैं।'):
+  /अलविदा|बाय/.test(q)?'अलविदा! फिर मिलेंगे। 👋':
+  /हेलो|हैलो|नमस्ते|hello|hi/i.test(q)?'हेलो! क्या हाल चाल है?':pick(p.kid?['आप भी हमारे साथ खेलोगे?','आज बहुत मज़ा आ रहा है!']:replies);
+ if(p!==callee){p.stop=4;p.g.rotation.y=Math.atan2(man.position.x-p.g.position.x,man.position.z-p.g.position.z)}say(p.name+': '+t);line(p.name,t)
+}
+function chatWith(p){callee=null;$('chat').hidden=false;$('phone').hidden=true;answer(p,'हेलो')}
+/* सड़क पर सिक्के */
+let coins=0;
+const gold=new THREE.MeshStandardMaterial({color:0xffc400,metalness:.8,roughness:.2,envMap:env,emissive:0x664400});
+const disc=new THREE.CylinderGeometry(.9,.9,.22,18);
+const place=c=>{const road=Math.floor(rnd(N+1))*50,along=10+rnd(L-20);c.position.set(road,1.3,along);if(rnd(1)<.5)c.position.set(along,1.3,road)};
+const loot=[];for(let i=0;i<500;i++){const c=new THREE.Mesh(disc,gold);c.rotation.x=Math.PI/2;place(c);scene.add(c);loot.push(c)}
+function collect(dt){
+ if(inside)return;const p=me().position;
+ for(const c of loot){const dx=c.position.x-p.x,dz=c.position.z-p.z,d=Math.hypot(dx,dz);c.visible=d<150;if(!c.visible)continue;c.rotation.z+=dt*3;
+  if(d<(driving?3:1.6)){coins++;money+=50;place(c);say('🪙 सिक्का! +₹50')}}
+}
+/* अपनी वेबसाइट पर Claude का room नहीं होता, इसलिए PeerJS */
+function webRoom(isHost,code){
+ const say2=t=>$('netmsg').textContent=t,states=new Map(),conns=[];let peer,up=null;
+ $('host').disabled=$('join').disabled=true;say2('जोड़ रहे हैं…');
+ const fail=()=>{say2('जुड़ नहीं पाया। कोड और इंटरनेट जाँचें, फिर दोबारा दबाएँ।');$('host').disabled=$('join').disabled=false;room=null;peer&&peer.destroy()};
+ const tag=document.createElement('script');tag.src='https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js';tag.onerror=fail;
+ tag.onload=()=>{
+  peer=isHost?new Peer('kheladda-'+code):new Peer();peer.on('error',fail);
+  const api={presence:async p=>{
+    if(isHost){const all=[['host',p],...states];for(const c of conns)if(c.open)c.send({all})}
+    else if(up&&up.open)up.send({p})},
+   peers:()=>[...states].filter(([id])=>id!==peer.id).map(([id,q])=>({peer:id,sameTab:false,presence:q}))};
+  peer.on('open',()=>{
+   if(isHost){room=api;say2('आपका कोड: '+code+' · दोस्त को भेजें, फिर खेल शुरू करें');return}
+   up=peer.connect('kheladda-'+code);
+   up.on('open',()=>{room=api;say2('दोस्त से जुड़ गए! अब खेल शुरू करें।')});
+   up.on('data',m=>{if(!m||!Array.isArray(m.all))return;states.clear();for(const[id,q]of m.all.slice(0,8))if(q)states.set(String(id),q)});
+   up.on('close',()=>{states.clear();say2('कनेक्शन टूट गया।')})});
+  if(isHost)peer.on('connection',c=>{if(conns.length>=7)return c.close();conns.push(c);
+   c.on('data',m=>{if(m&&m.p)states.set(c.peer,m.p)});
+   c.on('close',()=>{states.delete(c.peer);conns.splice(conns.indexOf(c),1)})});
+ };
+ document.head.appendChild(tag);
+}
+if(!window.claude){$('net').hidden=false;
+ $('host').onclick=()=>webRoom(true,String(1000+Math.floor(Math.random()*9000)));
+ $('join').onclick=()=>{const c=$('code').value.trim();if(/^\d{4}$/.test(c))webRoom(false,c);else $('netmsg').textContent='4 अंकों का कोड डालें'};}
+$('play').onclick=()=>{$('load').hidden=true;
+ try{audio=new AudioContext();tone=audio.createOscillator();vol=audio.createGain();vol.gain.value=0;tone.connect(vol);vol.connect(audio.destination);tone.start();engine=audio.createOscillator();engine.type='sawtooth';engVol=audio.createGain();engVol.gain.value=0;const f=audio.createBiquadFilter();f.frequency.value=500;engine.connect(f);f.connect(engVol);engVol.connect(audio.destination);engine.start()}catch(e){audio=null}};
+setTimeout(()=>{$('fill').style.animation='none';$('stage').textContent='तैयार है!';$('play').hidden=false},2500);
+requestAnimationFrame(function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;step(dt);world(dt);people(dt);collect(dt);sync(t);sky.position.copy(cam.position);horizon.position.set(cam.position.x,0,cam.position.z);horizon.visible=!inside;view(Math.min(1,dt*5));ren.render(scene,cam);requestAnimationFrame(loop)});
+</script>
+
+</body>
+</html>
